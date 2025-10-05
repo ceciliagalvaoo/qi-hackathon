@@ -1,26 +1,20 @@
-from flask import Flask, jsonify, request, send_from_directory, send_file
+from flask import Flask, jsonify, request
 from flask_sqlalchemy import SQLAlchemy
 from flask_jwt_extended import JWTManager
 import os
 from datetime import timedelta
-from pathlib import Path
 
 db = SQLAlchemy()
 jwt = JWTManager()
 
 def create_app():
-    # Configurar o caminho para servir arquivos estáticos do Flutter
-    flutter_dist_path = Path(__file__).parent.parent.parent / 'simple_split_frontend' / 'build' / 'web'
-    if not flutter_dist_path.exists():
-        flutter_dist_path = Path(__file__).parent.parent.parent / 'build' / 'web'
-    
-    app = Flask(__name__, static_folder=str(flutter_dist_path), static_url_path='')
+    app = Flask(__name__)
     
     # Configurações
-    app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'simple-split-secret-key-2025')
-    app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///simple_split.db')
+    app.config['SECRET_KEY'] = 'simple-split-secret-key-2025'
+    app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///simple_split.db'
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-    app.config['JWT_SECRET_KEY'] = os.environ.get('JWT_SECRET_KEY', 'jwt-simple-split-secret-2025')
+    app.config['JWT_SECRET_KEY'] = 'jwt-simple-split-secret-2025'
     app.config['JWT_ACCESS_TOKEN_EXPIRES'] = timedelta(hours=24)
     
     # Evitar redirecionamentos automáticos que quebram CORS
@@ -59,10 +53,7 @@ def create_app():
     def handle_preflight():
         if request.method == "OPTIONS":
             response = jsonify()
-            allowed_origins = ["http://localhost:8081", "https://your-app-name.onrender.com"]
-            origin = request.headers.get('Origin')
-            if origin in allowed_origins:
-                response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Access-Control-Allow-Origin"] = "http://localhost:8081"
             response.headers["Access-Control-Allow-Headers"] = "Content-Type,Authorization"
             response.headers["Access-Control-Allow-Methods"] = "GET,PUT,POST,DELETE,OPTIONS"
             response.headers["Access-Control-Allow-Credentials"] = "true"
@@ -70,35 +61,16 @@ def create_app():
     
     @app.after_request
     def after_request(response):
-        allowed_origins = ["http://localhost:8081", "https://your-app-name.onrender.com"]
-        origin = request.headers.get('Origin')
-        if origin in allowed_origins:
-            response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Origin"] = "http://localhost:8081"
         response.headers["Access-Control-Allow-Headers"] = "Content-Type,Authorization"
         response.headers["Access-Control-Allow-Methods"] = "GET,PUT,POST,DELETE,OPTIONS"
         response.headers["Access-Control-Allow-Credentials"] = "true"
         return response
     
-    # Servir arquivos estáticos do Flutter
+    # Endpoint raiz de teste
     @app.route('/')
-    def serve_flutter_app():
-        try:
-            return send_from_directory(app.static_folder, 'index.html')
-        except Exception:
-            return jsonify({'message': 'Simple Split API - Backend funcionando!', 'version': '1.0.0'})
-    
-    # Capturar todas as rotas que não são da API para servir o Flutter
-    @app.route('/<path:path>')
-    def serve_flutter_assets(path):
-        try:
-            # Primeiro tenta servir arquivos específicos
-            return send_from_directory(app.static_folder, path)
-        except Exception:
-            # Se não encontrar, serve o index.html (para roteamento do Flutter)
-            try:
-                return send_from_directory(app.static_folder, 'index.html')
-            except Exception:
-                return jsonify({'error': 'Arquivo não encontrado'}), 404
+    def index():
+        return jsonify({'message': 'Simple Split API - Backend funcionando!', 'version': '1.0.0'})
     
     @app.route('/api/health')
     def health():
